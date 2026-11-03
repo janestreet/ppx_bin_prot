@@ -31,7 +31,7 @@ end
 [%%expect
   {|
 Line _, characters _-_:
-Error: This expression has type [> `new_foo ]
+Error: The value v has type [> `new_foo ]
        but an expression was expected of type [< `old_foo ]
        The second variant type does not allow tag(s) `new_foo
 |}]

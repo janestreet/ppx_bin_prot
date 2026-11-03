@@ -64,6 +64,14 @@ module Test :
     val bin_writer_t' :
       'a Bin_prot.Type_class.writer ->
       'm Bin_prot.Type_class.writer -> ('a, 'm) t' Bin_prot.Type_class.writer
+    val bin_writer_branch__local :
+      'a Bin_prot.Type_class.writer0__local ->
+      'm Bin_prot.Type_class.writer0__local ->
+      ('a, 'm) branch Bin_prot.Type_class.writer0__local
+    val bin_writer_t'__local :
+      'a Bin_prot.Type_class.writer0__local ->
+      'm Bin_prot.Type_class.writer0__local ->
+      ('a, 'm) t' Bin_prot.Type_class.writer0__local
     val __bin_read_branch__ :
       'a Bin_prot.Read.reader ->
       'm Bin_prot.Read.reader -> ('a, 'm) branch Bin_prot.Read.vtag_reader
@@ -89,5 +97,78 @@ module Test :
     val bin_t' :
       'a Bin_prot.Type_class.t ->
       'b Bin_prot.Type_class.t -> ('a, 'b) t' Bin_prot.Type_class.t
+  end
+|}]
+
+module Recursion_via_reference = struct
+  type ab =
+    | A of a
+    | B of int
+
+  and a = ab [@@deriving bin_io]
+end
+
+[%%expect
+  {|
+module Recursion_via_reference :
+  sig
+    type ab = A of a | B of int
+    and a = ab
+    val bin_shape_ab : Bin_shape.t
+    val bin_shape_a : Bin_shape.t
+    val bin_size_ab : ab Bin_prot.Size.sizer
+    val bin_size_a : ab Bin_prot.Size.sizer
+    val bin_write_ab : ab Bin_prot.Write.writer
+    val bin_write_a : ab Bin_prot.Write.writer
+    val bin_writer_ab : ab Bin_prot.Type_class.writer
+    val bin_writer_a : ab Bin_prot.Type_class.writer
+    val __bin_read_ab__ : ab Bin_prot.Read.vtag_reader
+    val __bin_read_a__ : ab Bin_prot.Read.vtag_reader
+    val bin_read_ab : ab Bin_prot.Read.reader
+    val bin_read_a : ab Bin_prot.Read.reader
+    val bin_reader_ab : ab Bin_prot.Type_class.reader
+    val bin_reader_a : ab Bin_prot.Type_class.reader
+    val bin_ab : ab Bin_prot.Type_class.t
+    val bin_a : ab Bin_prot.Type_class.t
+  end
+|}]
+
+module Recursion_via_reference_with_params = struct
+  type 'p ab =
+    | A of 'p a
+    | B of int
+
+  and 'p a = 'p ab [@@deriving bin_io]
+end
+
+[%%expect
+  {|
+module Recursion_via_reference_with_params :
+  sig
+    type 'p ab = A of 'p a | B of int
+    and 'p a = 'p ab
+    val bin_shape_ab : Bin_shape.t -> Bin_shape.t
+    val bin_shape_a : Bin_shape.t -> Bin_shape.t
+    val bin_size_ab : 'p Bin_prot.Size.sizer -> 'p ab Bin_prot.Size.sizer
+    val bin_size_a : 'p Bin_prot.Size.sizer -> 'p ab Bin_prot.Size.sizer
+    val bin_write_ab :
+      'p Bin_prot.Write.writer -> 'p ab Bin_prot.Write.writer
+    val bin_write_a : 'p Bin_prot.Write.writer -> 'p ab Bin_prot.Write.writer
+    val bin_writer_ab :
+      'p Bin_prot.Type_class.writer -> 'p ab Bin_prot.Type_class.writer
+    val bin_writer_a :
+      'p Bin_prot.Type_class.writer -> 'p ab Bin_prot.Type_class.writer
+    val __bin_read_ab__ :
+      'p Bin_prot.Read.reader -> 'p ab Bin_prot.Read.vtag_reader
+    val __bin_read_a__ :
+      'p Bin_prot.Read.reader -> 'p ab Bin_prot.Read.vtag_reader
+    val bin_read_ab : 'p Bin_prot.Read.reader -> 'p ab Bin_prot.Read.reader
+    val bin_read_a : 'p Bin_prot.Read.reader -> 'p ab Bin_prot.Read.reader
+    val bin_reader_ab :
+      'p Bin_prot.Type_class.reader -> 'p ab Bin_prot.Type_class.reader
+    val bin_reader_a :
+      'p Bin_prot.Type_class.reader -> 'p ab Bin_prot.Type_class.reader
+    val bin_ab : 'a Bin_prot.Type_class.t -> 'a ab Bin_prot.Type_class.t
+    val bin_a : 'a Bin_prot.Type_class.t -> 'a ab Bin_prot.Type_class.t
   end
 |}]

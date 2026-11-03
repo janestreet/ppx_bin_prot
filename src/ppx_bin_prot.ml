@@ -1,8 +1,9 @@
 (** Ppx_bin_prot: Preprocessing Module for a Type Safe Binary Protocol *)
 
-open Base
+open Ppx_helpers.Base_lite
 open Ppxlib
 open Ast_builder.Default
+module Obj = Basement.Stdlib_shim.Obj
 
 (*=+-----------------------------------------------------------------+
    | Name mangling                                                   |
@@ -51,11 +52,14 @@ module Locality_modality = struct
   ;;
 end
 
-let value_binding ~loc ~pat ~expr ~portable =
+let value_binding ~loc ~pat ~expr ~constraint_ ~portable =
   Ppxlib_jane.Ast_builder.Default.value_binding
     ~loc
     ~pat
     ~expr
+    ~constraint_:
+      (Option.map constraint_ ~f:(fun typ ->
+         Pvc_constraint { locally_abstract_univars = []; typ }))
     ~modes:(if portable then [ { txt = Mode "portable"; loc } ] else [])
 ;;
 
@@ -67,36 +71,41 @@ let type_name string ~locality =
   | None -> string
 ;;
 
-let value_name ~prefix ~locality string =
-  let string = Ppx_helpers.mangle_unboxed string in
+let value_name ~prefix ?(suffix = "") () ~locality ?functor_ string =
+  let type_name, template_mangling = Ppx_helpers.demangle_template string in
+  let prefix =
+    match functor_ with
+    | Some functor_ -> prefix ^ functor_ ^ "__"
+    | None -> prefix
+  in
   let suffix =
     match locality with
-    | Some Local -> "__local"
-    | None -> ""
+    | Some Local -> suffix ^ template_mangling ^ "__local"
+    | None -> suffix ^ template_mangling
   in
-  prefix ^ string ^ suffix
+  prefix ^ type_name ^ suffix
 ;;
 
-let bin_read_name = value_name ~prefix:"bin_read_"
-let bin_dump_name = value_name ~prefix:"bin_dump_"
-let bin_vtag_read_name ~locality string = "__" ^ bin_read_name string ~locality ^ "__"
-let bin_reader_name = value_name ~prefix:"bin_reader_"
-let bin_size_name = value_name ~prefix:"bin_size_"
-let bin_write_name = value_name ~prefix:"bin_write_"
-let bin_writer_name = value_name ~prefix:"bin_writer_"
-let bin_shape_name = value_name ~prefix:"bin_shape_"
-let bin_name = value_name ~prefix:"bin_"
+let bin_read_name = value_name ~prefix:"bin_read_" ()
+let bin_dump_name = value_name ~prefix:"bin_dump_" ()
+let bin_vtag_read_name = value_name ~prefix:"__bin_read_" ~suffix:"__" ()
+let bin_reader_name = value_name ~prefix:"bin_reader_" ()
+let bin_size_name = value_name ~prefix:"bin_size_" ()
+let bin_write_name = value_name ~prefix:"bin_write_" ()
+let bin_writer_name = value_name ~prefix:"bin_writer_" ()
+let bin_shape_name = value_name ~prefix:"bin_shape_" ()
+let bin_name = value_name ~prefix:"bin_" ()
 
 (* These are used for identifiers of function arguments that correspond to a type
    argument. Because they are scoped to the function, the name is independent of locality,
    and it is much more convenient to consistently ignore it. *)
-let locality_agnostic f = f ~locality:None
-let bin_size_arg = value_name ~prefix:"_size_of_" |> locality_agnostic
-let bin_write_arg = value_name ~prefix:"_write_" |> locality_agnostic
-let bin_writer_arg = value_name ~prefix:"bin_writer_" |> locality_agnostic
-let bin_reader_arg = value_name ~prefix:"bin_reader_" |> locality_agnostic
-let bin_arg = value_name ~prefix:"bin_" |> locality_agnostic
-let conv_name = value_name ~prefix:"_of__" |> locality_agnostic
+let locality_agnostic f ?functor_ string = f ~locality:None ?functor_ string
+let bin_size_arg = value_name ~prefix:"_size_of_" () |> locality_agnostic
+let bin_write_arg = value_name ~prefix:"_write_" () |> locality_agnostic
+let bin_writer_arg = value_name ~prefix:"bin_writer_" () |> locality_agnostic
+let bin_reader_arg = value_name ~prefix:"bin_reader_" () |> locality_agnostic
+let bin_arg = value_name ~prefix:"bin_" () |> locality_agnostic
+let conv_name = value_name ~prefix:"_of__" () |> locality_agnostic
 
 module Typ = struct
   type t =
@@ -166,7 +175,9 @@ module Sig = struct
     Staged.stage (fun td ~localize:localize_requested ~portable ->
       let generate ~locality =
         let loc = td.ptype_loc in
-        let name = Loc.map ~f:(name_format ~locality) td.ptype_name in
+        let name =
+          Loc.map ~f:(fun name -> name_format ~locality ?functor_:None name) td.ptype_name
+        in
         let typ = generate_poly_type ~loc (type_constr ~locality) td in
         psig_value
           ~loc
@@ -191,7 +202,7 @@ module Sig = struct
       ; mk
           bin_writer_name
           (Typ.create "Bin_prot.Type_class.writer")
-          ~can_generate_local:false
+          ~can_generate_local:true
       ]
   ;;
 
@@ -297,11 +308,15 @@ let let_ins loc bindings expr =
     pexp_let ~loc Nonrecursive [ binding ] expr)
 ;;
 
-let alias_or_fun expr fct =
-  match expr.pexp_desc with
-  | Pexp_ident _ -> (* alias *) expr
-  | Pexp_function _ -> (* already a function *) expr
-  | _ -> (* eta expanded function *) fct
+let alias_or_fun ~expand expr fct =
+  match expand with
+  | `Never -> expr
+  | `Default ->
+    (match expr.pexp_desc with
+     | Pexp_ident _ -> (* alias *) expr
+     | Pexp_function _ -> (* already a function *) expr
+     | _ -> (* eta expanded function *) fct)
+  | `Always -> fct
 ;;
 
 let td_is_nil td =
@@ -310,12 +325,32 @@ let td_is_nil td =
   | _ -> false
 ;;
 
+let recursive_type_alias_names rec_flag tds =
+  match rec_flag with
+  | Nonrecursive -> []
+  | Recursive ->
+    let type_names = List.map tds ~f:(fun td -> td.ptype_name.txt) in
+    List.filter_map tds ~f:(function
+      | { ptype_name = { txt = lhs_name; _ }
+        ; ptype_kind = Ptype_abstract
+        ; ptype_manifest =
+            Some { ptyp_desc = Ptyp_constr ({ txt = Lident rhs_name; _ }, []); _ }
+        ; ptype_params = []
+        ; _
+        } -> Option.some_if (List.mem type_names rhs_name ~equal:String.equal) lhs_name
+      | _ -> None)
+;;
+
+let is_recursive_type_alias ~recursive_type_aliases td =
+  List.mem recursive_type_aliases td.ptype_name.txt ~equal:String.equal
+;;
+
 type var = string Located.t
 
 let vars_of_params ~f td =
   List.map td.ptype_params ~f:(fun tp ->
     let name = get_type_param_name tp in
-    { name with txt = f name.txt })
+    { name with txt = f ?functor_:None name.txt })
 ;;
 
 let map_vars vars ~f = List.map vars ~f:(fun (v : var) -> f ~loc:v.loc v.txt)
@@ -371,14 +406,14 @@ let make_value
   td
   =
   let vars = vars_of_params td ~f:make_arg_name in
-  let pat = pvar ~loc (make_value_name ~locality td.ptype_name.txt) in
+  let pat = pvar ~loc (make_value_name ~locality ?functor_:None td.ptype_name.txt) in
   let expr = eabstract ~loc (patts_of_vars vars) body in
   let constraint_ =
     if hide_params
     then Sig.mk_typ ~hide_params (type_constr ~locality) td
     else Sig.generate_poly_type ~loc (type_constr ~locality) td
   in
-  let pat, expr =
+  let expr, constraint_ =
     (* When [constraint_] has universally quantified type variables, we need to put the
        constraint on the pattern:
        {[
@@ -395,10 +430,10 @@ let make_value
        is always [false] when we need universally quantified type variables, and always
        [true] when generating F#-compatible code. *)
     if hide_params
-    then pat, pexp_constraint ~loc expr constraint_
-    else ppat_constraint ~loc pat constraint_, expr
+    then pexp_constraint ~loc expr constraint_, None
+    else expr, Some constraint_
   in
-  value_binding ~loc ~pat ~expr ~portable
+  value_binding ~loc ~pat ~expr ~constraint_ ~portable
 ;;
 
 (* Determines whether or not the generated code associated with a type declaration should
@@ -461,15 +496,19 @@ let aliases_of_tds tds ~function_name ~function_type_name ~portable =
          let expr =
            pexp_coerce
              ~loc
-             (evar ~loc (function_name ~locality:(Some Local) td.ptype_name.txt))
+             (evar
+                ~loc
+                (function_name ~locality:(Some Local) ?functor_:None td.ptype_name.txt))
              None
              (ptyp_constr
                 ~loc
                 (Located.mk ~loc (Longident.parse (function_type_name ~locality:None)))
                 [ ptyp_any ~loc ])
          in
-         let pat = pvar ~loc (function_name ~locality:None td.ptype_name.txt) in
-         value_binding ~loc ~pat ~expr ~portable))
+         let pat =
+           pvar ~loc (function_name ~locality:None ?functor_:None td.ptype_name.txt)
+         in
+         value_binding ~loc ~pat ~expr ~constraint_:None ~portable))
   else None
 ;;
 
@@ -483,7 +522,6 @@ let alias_local_binding_if_possible
   bindings
   tds
   =
-  let rec_flag = really_recursive rec_flag tds in
   if localize
   then
     [ pstr_value ~loc rec_flag (bindings ~locality:(Some Local))
@@ -506,7 +544,7 @@ let alias_local_binding_if_possible
 
 module Generate_bin_size = struct
   let mk_abst_call ~loc id args ~locality =
-    type_constr_conv ~loc id ~f:(bin_size_name ~locality) args
+    Ppx_helpers.type_constr_conv_expr ~loc id ~f:(bin_size_name ~locality) args
   ;;
 
   (* Empty types *)
@@ -543,7 +581,8 @@ module Generate_bin_size = struct
       List.map args ~f:(fun ty ->
         match bin_size_type full_type_name ty.ptyp_loc ty ~locality with
         | `Fun e -> e
-        | `Match cases -> pexp_function ~loc:{ ty.ptyp_loc with loc_ghost = true } cases)
+        | `Match cases ->
+          pexp_function_cases ~loc:{ ty.ptyp_loc with loc_ghost = true } cases)
     in
     mk_abst_call ~loc id sizers ~locality
 
@@ -711,6 +750,7 @@ module Generate_bin_size = struct
             [%expr
               fun _v ->
                 raise (Bin_prot.Common.Poly_rec_write [%e estring ~loc full_type_name])]
+          ~constraint_:None
       in
       List.map parms ~f:mk_binding
     in
@@ -818,15 +858,17 @@ module Generate_bin_size = struct
     `Match (List.rev matchings)
   ;;
 
-  let make_fun ~loc ?(don't_expand = false) fun_or_match =
+  let make_fun ~loc ?(expand = `Default) fun_or_match =
     match fun_or_match with
-    | `Fun fun_expr when don't_expand -> fun_expr
     | `Fun fun_expr ->
-      alias_or_fun fun_expr [%expr fun v -> [%e eapply ~loc fun_expr [ [%expr v] ]]]
-    | `Match matchings -> pexp_function ~loc matchings
+      alias_or_fun
+        ~expand
+        fun_expr
+        [%expr fun v -> [%e eapply ~loc fun_expr [ [%expr v] ]]]
+    | `Match matchings -> pexp_function_cases ~loc matchings
   ;;
 
-  let sizer_body_of_td ~path td ~locality =
+  let sizer_body_of_td ~path td ~locality ~expand =
     let full_type_name = Full_type_name.make ~path td in
     let loc = td.ptype_loc in
     let res =
@@ -844,12 +886,24 @@ module Generate_bin_size = struct
          | None -> bin_size_nil full_type_name loc
          | Some ty -> bin_size_type full_type_name loc ty ~locality)
     in
-    make_fun ~loc ~don't_expand:(td_is_nil td) res
+    let expand = if td_is_nil td then `Never else expand in
+    make_fun ~loc ~expand res
   ;;
 
   (* Generate code from type definitions *)
-  let bin_size_td ~should_omit_type_params ~loc ~path td ~locality ~portable =
-    let body = sizer_body_of_td ~path td ~locality in
+  let bin_size_td
+    ~should_omit_type_params
+    ~loc
+    ~path
+    ~recursive_type_aliases
+    td
+    ~locality
+    ~portable
+    =
+    let expand =
+      if is_recursive_type_alias ~recursive_type_aliases td then `Always else `Default
+    in
+    let body = sizer_body_of_td ~path td ~locality ~expand in
     make_value
       ~locality
       ~portable
@@ -864,11 +918,20 @@ module Generate_bin_size = struct
 
   let bin_size ~f_sharp_compatible ~loc ~path (rec_flag, tds) ~localize ~portable =
     let tds = List.map tds ~f:name_type_params_in_td in
+    let rec_flag = really_recursive rec_flag tds in
+    let recursive_type_aliases = recursive_type_alias_names rec_flag tds in
     let should_omit_type_params = should_omit_type_params ~f_sharp_compatible tds in
     let bindings ~locality =
       List.map
         tds
-        ~f:(bin_size_td ~should_omit_type_params ~loc ~path ~locality ~portable)
+        ~f:
+          (bin_size_td
+             ~should_omit_type_params
+             ~loc
+             ~path
+             ~recursive_type_aliases
+             ~locality
+             ~portable)
     in
     alias_local_binding_if_possible
       ~loc
@@ -893,7 +956,7 @@ end
 
 module Generate_bin_write = struct
   let mk_abst_call ~loc id args ~locality =
-    type_constr_conv ~loc id ~f:(bin_write_name ~locality) args
+    Ppx_helpers.type_constr_conv_expr ~loc id ~f:(bin_write_name ~locality) args
   ;;
 
   let mk_buf_pos_call ~loc e v =
@@ -940,7 +1003,7 @@ module Generate_bin_write = struct
         match bin_write_type full_type_name ty.ptyp_loc ty ~locality ~portable with
         | `Fun e -> e
         | `Match cases ->
-          [%expr fun buf ~pos -> [%e pexp_function ~loc:ty.ptyp_loc cases]])
+          [%expr fun buf ~pos -> [%e pexp_function_cases ~loc:ty.ptyp_loc cases]])
     in
     mk_abst_call ~loc id writers ~locality
 
@@ -1078,7 +1141,7 @@ module Generate_bin_write = struct
                 Bin_prot.Write.bin_write_variant_int
                   buf
                   ~pos
-                  [%e eint ~loc (Ocaml_common.Btype.hash_variant cnstr)]]
+                  [%e eint ~loc (Obj.hash_variant cnstr)]]
         | Rtag ({ txt = cnstr; _ }, false, tp :: _) ->
           let write_args =
             match bin_write_type full_type_name tp.ptyp_loc tp ~locality ~portable with
@@ -1094,7 +1157,7 @@ module Generate_bin_write = struct
                   Bin_prot.Write.bin_write_variant_int
                     buf
                     ~pos
-                    [%e eint ~loc (Ocaml_common.Btype.hash_variant cnstr)]
+                    [%e eint ~loc (Obj.hash_variant cnstr)]
                 in
                 [%e write_args]]
         | Rinherit ty ->
@@ -1125,6 +1188,7 @@ module Generate_bin_write = struct
             [%expr
               fun _buf ~pos:_ _v ->
                 raise (Bin_prot.Common.Poly_rec_write [%e estring ~loc full_type_name])]
+          ~constraint_:None
       in
       List.map parms ~f:mk_binding
     in
@@ -1245,21 +1309,21 @@ module Generate_bin_write = struct
       `Match matchings)
   ;;
 
-  let make_fun ~loc ?(don't_expand = false) fun_or_match =
+  let make_fun ~loc ?(expand = `Default) fun_or_match =
     match fun_or_match with
-    | `Fun fun_expr when don't_expand -> fun_expr
     | `Fun fun_expr ->
       alias_or_fun
+        ~expand
         fun_expr
         [%expr fun buf ~pos v -> [%e mk_buf_pos_call fun_expr ~loc [%expr v]]]
-    | `Match matchings -> [%expr fun buf ~pos -> [%e pexp_function ~loc matchings]]
+    | `Match matchings -> [%expr fun buf ~pos -> [%e pexp_function_cases ~loc matchings]]
   ;;
 
   let writer_type_class_record ~loc ~size ~write =
     [%expr { size = [%e size]; write = [%e write] }]
   ;;
 
-  let writer_body_of_td ~path td ~locality ~portable =
+  let writer_body_of_td ~path td ~locality ~portable ~expand =
     let full_type_name = Full_type_name.make ~path td in
     let loc = td.ptype_loc in
     let res =
@@ -1278,7 +1342,8 @@ module Generate_bin_write = struct
          | None -> bin_write_nil full_type_name loc
          | Some ty -> bin_write_type full_type_name loc ty ~locality ~portable)
     in
-    make_fun ~loc ~don't_expand:(td_is_nil td) res
+    let expand = if td_is_nil td then `Never else expand in
+    make_fun ~loc ~expand res
   ;;
 
   let lambda_args ~loc ~args body =
@@ -1311,12 +1376,26 @@ module Generate_bin_write = struct
   let project_vars expr vars ~args ~field_name =
     let loc = expr.pexp_loc in
     let call = project_vars expr vars ~field_name in
-    alias_or_fun call (lambda_args ~loc ~args (apply_args ~loc ~args call))
+    alias_or_fun
+      ~expand:`Default
+      call
+      (lambda_args ~loc ~args (apply_args ~loc ~args call))
   ;;
 
   (* Generate code from type definitions *)
-  let bin_write_td ~should_omit_type_params ~loc ~path ~locality ~portable td =
-    let body = writer_body_of_td ~path ~locality ~portable td in
+  let bin_write_td
+    ~should_omit_type_params
+    ~loc
+    ~path
+    ~recursive_type_aliases
+    ~locality
+    ~portable
+    td
+    =
+    let expand =
+      if is_recursive_type_alias ~recursive_type_aliases td then `Always else `Default
+    in
+    let body = writer_body_of_td ~path ~locality ~portable ~expand td in
     make_value
       ~locality
       ~portable
@@ -1361,12 +1440,21 @@ module Generate_bin_write = struct
 
   let bin_write ~f_sharp_compatible ~loc ~path (rec_flag, tds) ~localize ~portable =
     let tds = List.map tds ~f:name_type_params_in_td in
+    let rec_flag = really_recursive rec_flag tds in
+    let recursive_type_aliases = recursive_type_alias_names rec_flag tds in
     let should_omit_type_params = should_omit_type_params ~f_sharp_compatible tds in
     let write_bindings =
       let write_bindings ~locality =
         List.map
           tds
-          ~f:(bin_write_td ~should_omit_type_params ~loc ~path ~locality ~portable)
+          ~f:
+            (bin_write_td
+               ~should_omit_type_params
+               ~loc
+               ~path
+               ~recursive_type_aliases
+               ~locality
+               ~portable)
       in
       alias_local_binding_if_possible
         ~loc
@@ -1382,7 +1470,8 @@ module Generate_bin_write = struct
       let writer_bindings ~locality =
         List.map tds ~f:(bin_writer_td ~should_omit_type_params ~loc ~locality ~portable)
       in
-      [ writer_bindings ~locality:None ]
+      let localities = if localize then [ None; Some Local ] else [ None ] in
+      List.map localities ~f:(fun locality -> writer_bindings ~locality)
     in
     List.concat
       [ Generate_bin_size.bin_size
@@ -1422,9 +1511,8 @@ module Generate_bin_write = struct
     |> make_fun ~loc:{ loc with loc_ghost = true }
   ;;
 
-  let type_class_extension ~loc ~path:_ ty =
+  let type_class_extension ~loc ~path:_ ty ~locality =
     let portable = false in
-    let locality = None in
     let loc = { loc with loc_ghost = true } in
     let full_type_name = Full_type_name.absent in
     let size =
@@ -1434,8 +1522,10 @@ module Generate_bin_write = struct
     let write =
       bin_write_type full_type_name loc ty ~locality ~portable |> make_fun ~loc
     in
-    [%expr
-      ([%e writer_type_class_record ~loc ~size ~write] : _ Bin_prot.Type_class.writer)]
+    let writer = writer_type_class_record ~loc ~size ~write in
+    match locality with
+    | None -> [%expr ([%e writer] : _ Bin_prot.Type_class.writer)]
+    | Some Local -> [%expr ([%e writer] : _ Bin_prot.Type_class.writer__local)]
   ;;
 end
 
@@ -1453,7 +1543,7 @@ module Generate_bin_read = struct
   ;;
 
   let mk_abst_call loc ?(internal = false) id args =
-    type_constr_conv
+    Ppx_helpers.type_constr_conv_expr
       ~loc
       id
       args
@@ -1463,14 +1553,25 @@ module Generate_bin_read = struct
   (* Conversion of type paths *)
   let bin_read_path_fun loc id args = mk_abst_call { loc with loc_ghost = true } id args
 
+  type closed_expr =
+    { bin_read : expression
+    ; vtag_read : expression option
+    (* [bin_read]s generated from type constructors have corresponding [vtag_read]s. We
+       generate them eagerly when we encounter the type constructor together with the
+       [bin_read] because that is the time that we have the information needed to
+       correctly interleave the functor and [ppx_template] mangling. (Both use [__], so
+       after we have forgotten whether the original context involved a functor, the
+       [bin_read] expression alone is ambiguous). *)
+    }
+
   let get_closed_expr loc = function
     | `Open expr -> [%expr fun buf ~pos_ref -> [%e expr]]
-    | `Closed expr -> expr
+    | `Closed { bin_read; vtag_read = _ } -> bin_read
   ;;
 
   let get_open_expr loc = function
     | `Open expr -> expr
-    | `Closed expr -> [%expr [%e expr] buf ~pos_ref]
+    | `Closed { bin_read; vtag_read = _ } -> [%expr [%e bin_read] buf ~pos_ref]
   ;;
 
   (* Empty polymorphic variant type *)
@@ -1490,7 +1591,12 @@ module Generate_bin_read = struct
         let f = get_open_expr loc (bin_read_type full_type_name loc tp) in
         let arg_name = "arg_" ^ Int.to_string (ai + 1) in
         ( evar ~loc arg_name
-        , value_binding ~loc ~portable:false ~pat:(pvar ~loc arg_name) ~expr:f )
+        , value_binding
+            ~loc
+            ~portable:false
+            ~pat:(pvar ~loc arg_name)
+            ~expr:f
+            ~constraint_:None )
       in
       List.mapi arg_tp ~f:arg_map |> List.unzip
     in
@@ -1510,11 +1616,13 @@ module Generate_bin_read = struct
         List.map args ~f:(fun tp ->
           get_closed_expr _loc (bin_read_type full_type_name _loc tp))
       in
-      let expr = bin_read_path_fun id.loc id args_expr in
-      `Closed expr
+      let bin_read = bin_read_path_fun id.loc id args_expr in
+      let vtag_read = mk_abst_call loc ~internal:true id args_expr in
+      `Closed { bin_read; vtag_read = Some vtag_read }
     | Ptyp_tuple tps -> bin_read_tuple full_type_name loc tps
     | Ptyp_unboxed_tuple tps -> bin_read_unboxed_tuple full_type_name loc tps
-    | Ptyp_var (parm, _) -> `Closed (evar ~loc (conv_name parm))
+    | Ptyp_var (parm, _) ->
+      `Closed { bin_read = evar ~loc (conv_name parm); vtag_read = None }
     | Ptyp_arrow _ ->
       Location.raise_errorf ~loc "bin_read_arrow: cannot convert functions"
     | Ptyp_variant ([], _, _) -> bin_read_nil_variant full_type_name loc
@@ -1534,7 +1642,7 @@ module Generate_bin_read = struct
     let map i (label, tp) =
       let v_name = "v" ^ Int.to_string (i + 1) in
       let expr = get_open_expr loc (bin_read_type full_type_name loc tp) in
-      ( value_binding ~loc ~portable:false ~pat:(pvar ~loc v_name) ~expr
+      ( value_binding ~loc ~portable:false ~pat:(pvar ~loc v_name) ~expr ~constraint_:None
       , (label, evar ~loc v_name) )
     in
     List.mapi alist ~f:map |> List.unzip
@@ -1599,9 +1707,7 @@ module Generate_bin_read = struct
               let_ins loc bnds (pexp_variant ~loc cnstr (Some args_expr))
             | _ -> pexp_variant ~loc cnstr None
           in
-          let this_mc =
-            case ~lhs:(pint ~loc (Ocaml_common.Btype.hash_variant cnstr)) ~guard:None ~rhs
-          in
+          let this_mc = case ~lhs:(pint ~loc (Obj.hash_variant cnstr)) ~guard:None ~rhs in
           add_mc next this_mc t
         | Rinherit ty ->
           let call =
@@ -1662,6 +1768,7 @@ module Generate_bin_read = struct
                   (Bin_prot.Common.ReadError.Poly_rec_bound
                      [%e estring ~loc full_type_name])
                   !pos_ref]
+          ~constraint_:None
       in
       List.map parms ~f:mk_binding
     in
@@ -1681,6 +1788,7 @@ module Generate_bin_read = struct
             ~pat:(pvar ~loc:field.pld_name.loc v_name)
             ~expr:f
             ~portable:false
+            ~constraint_:None
         , (Located.map lident field.pld_name, evar ~loc:field.pld_name.loc v_name) )
       in
       List.map fields ~f:map |> List.unzip
@@ -1767,11 +1875,14 @@ module Generate_bin_read = struct
   let bin_read_nil full_type_name loc =
     let full_type_name = Full_type_name.get_exn ~loc full_type_name in
     `Closed
-      [%expr
-        fun _buf ~pos_ref ->
-          Bin_prot.Common.raise_read_error
-            (Bin_prot.Common.ReadError.Empty_type [%e estring ~loc full_type_name])
-            !pos_ref]
+      { bin_read =
+          [%expr
+            fun _buf ~pos_ref ->
+              Bin_prot.Common.raise_read_error
+                (Bin_prot.Common.ReadError.Empty_type [%e estring ~loc full_type_name])
+                !pos_ref]
+      ; vtag_read = None
+      }
   ;;
 
   (* Generate code from type definitions *)
@@ -1853,39 +1964,32 @@ module Generate_bin_read = struct
         | (_ : Bin_prot.Common.nothing) -> .]
   ;;
 
-  let vtag_reader ~loc ~(td_class : Td_class.t) ~full_type_name ~oc_body =
+  let vtag_reader ~loc ~(td_class : Td_class.t) ~full_type_name ~oc_body ~expand =
     match td_class with
     | Alias_but_not_polymorphic_variant ->
       (match oc_body with
-       | `Closed call ->
-         let rec rewrite_call cnv e =
-           let loc = e.pexp_loc in
-           match e.pexp_desc with
-           | Pexp_apply (f, [ arg ]) ->
-             rewrite_call (fun new_f -> cnv (pexp_apply ~loc new_f [ arg ])) f
-           | Pexp_ident { txt = Ldot (Ldot (Lident "Bin_prot", "Read"), _); _ } ->
-             variant_wrong_type ~loc full_type_name
-           | Pexp_ident { txt = Lident name; _ } when String.is_prefix name ~prefix:"_o"
-             ->
-             let full_type_name = Full_type_name.get_exn ~loc full_type_name in
-             [%expr
-               fun _buf ~pos_ref _vint ->
-                 Bin_prot.Common.raise_read_error
-                   (Bin_prot.Common.ReadError.Silly_type [%e estring ~loc full_type_name])
-                   !pos_ref]
-           | Pexp_ident id ->
-             let expr =
-               unapplied_type_constr_conv ~loc id ~f:(fun s -> "__" ^ s ^ "__")
-             in
-             let cnv_expr = cnv expr in
-             alias_or_fun
-               cnv_expr
-               [%expr fun buf ~pos_ref vint -> [%e cnv_expr] buf ~pos_ref vint]
-           | _ ->
-             let s = Pprintast.string_of_expression e in
-             Location.raise_errorf ~loc "ppx_bin_prot: impossible case: %s" s
-         in
-         rewrite_call (fun x -> x) (curry_applications call)
+       | `Closed { vtag_read = Some vtag_read; bin_read = _ } ->
+         alias_or_fun
+           ~expand
+           vtag_read
+           [%expr fun buf ~pos_ref vint -> [%e vtag_read] buf ~pos_ref vint]
+       | `Closed { bin_read; vtag_read = None } ->
+         (match (curry_applications bin_read).pexp_desc with
+          | Pexp_ident { txt = Ldot (Ldot (Lident "Bin_prot", "Read"), _); loc } ->
+            variant_wrong_type ~loc full_type_name
+          | Pexp_ident { txt = Lident name; loc }
+            when (* This name was generated by [conv_name] to represent a type variable
+                    and so has no corresponding [vtag_reader] *)
+                 String.is_prefix name ~prefix:"_o" ->
+            let full_type_name = Full_type_name.get_exn ~loc full_type_name in
+            [%expr
+              fun _buf ~pos_ref _vint ->
+                Bin_prot.Common.raise_read_error
+                  (Bin_prot.Common.ReadError.Silly_type [%e estring ~loc full_type_name])
+                  !pos_ref]
+          | _ ->
+            let s = Pprintast.string_of_expression bin_read in
+            Location.raise_errorf ~loc "ppx_bin_prot: impossible case: %s" s)
        | _ -> variant_wrong_type ~loc full_type_name)
     | Polymorphic_variant { all_atoms; empty } ->
       (match oc_body with
@@ -1907,6 +2011,7 @@ module Generate_bin_read = struct
     ~args
     ~oc_body
     ~portable
+    ~expand
     =
     let read_binding =
       let body =
@@ -1915,38 +2020,31 @@ module Generate_bin_read = struct
           main_body_for_polymorphic_variant ~loc ~vtag_read_name ~full_type_name ~args
         | Alias_but_not_polymorphic_variant | Other ->
           (match oc_body with
-           | `Closed expr ->
-             alias_or_fun expr [%expr fun buf ~pos_ref -> [%e expr] buf ~pos_ref]
+           | `Closed { bin_read; vtag_read = _ } ->
+             alias_or_fun
+               ~expand
+               bin_read
+               [%expr fun buf ~pos_ref -> [%e bin_read] buf ~pos_ref]
            | `Open body -> [%expr fun buf ~pos_ref -> [%e body]])
       in
-      let pat = pvar ~loc read_name in
-      let pat_with_type =
-        match read_binding_type with
-        | None -> pat
-        | Some ty -> ppat_constraint ~loc pat ty
-      in
       value_binding
         ~loc
         ~portable
-        ~pat:pat_with_type
+        ~pat:(pvar ~loc read_name)
         ~expr:(eabstract ~loc (patts_of_vars args) body)
+        ~constraint_:read_binding_type
     in
     let vtag_read_binding =
-      let pat = pvar ~loc vtag_read_name in
-      let pat_with_type =
-        match vtag_read_binding_type with
-        | None -> pat
-        | Some ty -> ppat_constraint ~loc pat ty
-      in
       value_binding
         ~loc
         ~portable
-        ~pat:pat_with_type
+        ~pat:(pvar ~loc vtag_read_name)
         ~expr:
           (eabstract
              ~loc
              (patts_of_vars args)
-             (vtag_reader ~loc ~td_class ~full_type_name ~oc_body))
+             (vtag_reader ~loc ~td_class ~full_type_name ~oc_body ~expand))
+        ~constraint_:vtag_read_binding_type
     in
     read_binding, vtag_read_binding
   ;;
@@ -1955,7 +2053,14 @@ module Generate_bin_read = struct
     [%expr { read = [%e read]; vtag_read = [%e vtag_read] }]
   ;;
 
-  let bin_read_td ~should_omit_type_params ~loc:_ ~path td ~portable =
+  let bin_read_td
+    ~should_omit_type_params
+    ~loc:_
+    ~path
+    ~recursive_type_aliases
+    td
+    ~portable
+    =
     let full_type_name = Full_type_name.make ~path td in
     let loc = td.ptype_loc in
     let oc_body = reader_body_of_td td full_type_name in
@@ -1983,6 +2088,9 @@ module Generate_bin_read = struct
     in
     let read_binding, vtag_read_binding =
       let args = vars_of_params td ~f:conv_name in
+      let expand =
+        if is_recursive_type_alias ~recursive_type_aliases td then `Always else `Default
+      in
       read_and_vtag_read_bindings
         ~loc
         ~portable
@@ -1994,15 +2102,22 @@ module Generate_bin_read = struct
         ~td_class:(Td_class.of_td td)
         ~args
         ~oc_body
+        ~expand
     in
     let vars = vars_of_params td ~f:bin_reader_arg in
     let read =
       let call = project_vars (evar ~loc read_name) vars ~field_name:"read" in
-      alias_or_fun call [%expr fun buf ~pos_ref -> [%e call] buf ~pos_ref]
+      alias_or_fun
+        ~expand:`Default
+        call
+        [%expr fun buf ~pos_ref -> [%e call] buf ~pos_ref]
     in
     let vtag_read =
       let call = project_vars (evar ~loc vtag_read_name) vars ~field_name:"read" in
-      alias_or_fun call [%expr fun buf ~pos_ref vtag -> [%e call] buf ~pos_ref vtag]
+      alias_or_fun
+        ~expand:`Default
+        call
+        [%expr fun buf ~pos_ref vtag -> [%e call] buf ~pos_ref vtag]
     in
     let reader_binding =
       let body = reader_type_class_record ~loc ~read ~vtag_read in
@@ -2036,6 +2151,7 @@ module Generate_bin_read = struct
               ~header
               ~v_size:([%e evar ~loc bin_size_name] v)
               ~write:(fun buf ~pos -> [%e evar ~loc bin_write_name] buf ~pos v)]
+      ~constraint_:None
   ;;
 
   (* Generate code from type definitions *)
@@ -2043,9 +2159,18 @@ module Generate_bin_read = struct
     let tds = Ppx_helpers.with_implicit_unboxed_types ~loc ~unboxed tds in
     let tds = List.map tds ~f:name_type_params_in_td in
     let rec_flag = really_recursive rec_flag tds in
+    let recursive_type_aliases = recursive_type_alias_names rec_flag tds in
     let should_omit_type_params = should_omit_type_params ~f_sharp_compatible tds in
     let vtag_read_bindings, read_bindings, reader_bindings =
-      List.map tds ~f:(bin_read_td ~should_omit_type_params ~loc ~path ~portable)
+      List.map
+        tds
+        ~f:
+          (bin_read_td
+             ~should_omit_type_params
+             ~loc
+             ~path
+             ~recursive_type_aliases
+             ~portable)
       |> List.unzip3
     in
     let defs =
@@ -2097,6 +2222,7 @@ module Generate_bin_read = struct
         ~td_class:(Td_class.of_core_type ty)
         ~args:[]
         ~oc_body
+        ~expand:`Default
     in
     pexp_let ~loc Nonrecursive [ vtag_read_binding ] read_binding.pvb_expr
   ;;
@@ -2120,6 +2246,7 @@ module Generate_bin_read = struct
         ~td_class:(Td_class.of_core_type ty)
         ~args:[]
         ~oc_body
+        ~expand:`Default
     in
     pexp_let
       ~loc
@@ -2205,7 +2332,7 @@ module Generate_tp_class = struct
       ([%e
          tp_record
            ~loc
-           ~writer:(Generate_bin_write.type_class_extension ~loc ~path ty)
+           ~writer:(Generate_bin_write.type_class_extension ~loc ~path ty ~locality:None)
            ~reader:(Generate_bin_read.type_class_extension ~loc ~path ty)
            ~shape:(Bin_shape_expand.shape_extension ~loc ~hide_loc ty)]
        : _ Bin_prot.Type_class.t)]
@@ -2261,7 +2388,16 @@ let () =
 ;;
 
 let () =
-  Deriving.add "bin_writer" ~extension:Generate_bin_write.type_class_extension
+  Deriving.add
+    "bin_writer"
+    ~extension:(Generate_bin_write.type_class_extension ~locality:None)
+  |> Deriving.ignore
+;;
+
+let () =
+  Deriving.add
+    "bin_writer_local"
+    ~extension:(Generate_bin_write.type_class_extension ~locality:(Some Local))
   |> Deriving.ignore
 ;;
 

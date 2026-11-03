@@ -53,6 +53,12 @@ end = struct
 
   let _ = bin_writer_t
 
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local =
+    { size = bin_size_t__local; write = bin_write_t__local }
+  ;;
+
+  let _ = bin_writer_t__local
+
   let __bin_read_t__ : t Bin_prot.Read.vtag_reader =
     fun _buf ~pos_ref _vint ->
     match Bin_prot.Common.raise_variant_wrong_type "deriving_inline.ml.T.t" !pos_ref with
@@ -175,6 +181,17 @@ end = struct
 
   let _ = bin_writer_t
 
+  let bin_writer_t__local
+    : 'a. 'a Bin_prot.Type_class.writer__local -> 'a t Bin_prot.Type_class.writer__local
+    =
+    fun bin_writer_a ->
+    { size = (fun v -> bin_size_t__local bin_writer_a.size v)
+    ; write = (fun buf ~pos v -> bin_write_t__local bin_writer_a.write buf ~pos v)
+    }
+  ;;
+
+  let _ = bin_writer_t__local
+
   let __bin_read_t__ : 'a. 'a Bin_prot.Read.reader -> 'a t Bin_prot.Read.vtag_reader =
     fun _of__a _buf ~pos_ref _vint ->
     match Bin_prot.Common.raise_variant_wrong_type "deriving_inline.ml.T1.t" !pos_ref with
@@ -235,6 +252,7 @@ module T_write : sig
     val bin_write_t : t Bin_prot.Write.writer
     val bin_write_t__local : t Bin_prot.Write.writer__local
     val bin_writer_t : t Bin_prot.Type_class.writer
+    val bin_writer_t__local : t Bin_prot.Type_class.writer__local
   end
   [@@ocaml.doc "@inline"]
 
@@ -296,7 +314,7 @@ end = struct
     let _group =
       Bin_prot.Shape.group
         (Bin_prot.Shape.Location.of_string
-           "ppx/ppx_bin_prot/test/deriving_inline.ml:291:2")
+           "ppx/ppx_bin_prot/test/deriving_inline.ml:309:2")
         [ Bin_prot.Shape.Tid.of_string "t", [], Bin_prot.Shape.variant [] ]
     in
     (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "t")) []
@@ -361,7 +379,7 @@ end = struct
     let _group =
       Bin_prot.Shape.group
         (Bin_prot.Shape.Location.of_string
-           "ppx/ppx_bin_prot/test/deriving_inline.ml:291:2")
+           "ppx/ppx_bin_prot/test/deriving_inline.ml:309:2")
         [ Bin_prot.Shape.Tid.of_string "t", [], Bin_prot.Shape.variant [] ]
     in
     (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "t")) []
@@ -391,6 +409,12 @@ end = struct
   ;;
 
   let _ = bin_writer_t
+
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local =
+    { size = bin_size_t__local; write = bin_write_t__local }
+  ;;
+
+  let _ = bin_writer_t__local
 
   let __bin_read_t__ : t Bin_prot.Read.vtag_reader =
     fun _buf ~pos_ref _vint ->
@@ -450,12 +474,12 @@ end = struct
     let _group =
       Bin_prot.Shape.group
         (Bin_prot.Shape.Location.of_string
-           "ppx/ppx_bin_prot/test/deriving_inline.ml:445:2")
+           "ppx/ppx_bin_prot/test/deriving_inline.ml:469:2")
         [ ( Bin_prot.Shape.Tid.of_string "t"
           , []
           , Bin_prot.Shape.poly_variant
               (Bin_prot.Shape.Location.of_string
-                 "ppx/ppx_bin_prot/test/deriving_inline.ml:445:19")
+                 "ppx/ppx_bin_prot/test/deriving_inline.ml:469:19")
               [] )
         ]
     in
@@ -524,12 +548,12 @@ end = struct
     let _group =
       Bin_prot.Shape.group
         (Bin_prot.Shape.Location.of_string
-           "ppx/ppx_bin_prot/test/deriving_inline.ml:445:2")
+           "ppx/ppx_bin_prot/test/deriving_inline.ml:469:2")
         [ ( Bin_prot.Shape.Tid.of_string "t"
           , []
           , Bin_prot.Shape.poly_variant
               (Bin_prot.Shape.Location.of_string
-                 "ppx/ppx_bin_prot/test/deriving_inline.ml:445:19")
+                 "ppx/ppx_bin_prot/test/deriving_inline.ml:469:19")
               [] )
         ]
     in
@@ -563,6 +587,13 @@ end = struct
   ;;
 
   let _ = bin_writer_t
+
+  let bin_writer_t__local =
+    ({ size = bin_size_t__local; write = bin_write_t__local }
+     : _ Bin_prot.Type_class.writer__local)
+  ;;
+
+  let _ = bin_writer_t__local
 
   let __bin_read_t__ _buf ~pos_ref _vint =
     Bin_prot.Common.raise_read_error
@@ -709,6 +740,16 @@ end = struct
   let _ = bin_writer_t
   and _ = bin_writer_u
 
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local =
+    { size = bin_size_t__local; write = bin_write_t__local }
+
+  and bin_writer_u__local : u Bin_prot.Type_class.writer__local =
+    { size = bin_size_u__local; write = bin_write_u__local }
+  ;;
+
+  let _ = bin_writer_t__local
+  and _ = bin_writer_u__local
+
   let rec __bin_read_t__ : t Bin_prot.Read.vtag_reader =
     fun _buf ~pos_ref _vint ->
     match
@@ -825,7 +866,7 @@ end = struct
 
   let _ = bin_size_t
 
-  let (bin_write_t : t Bin_prot.Write.writer) =
+  let bin_write_t : t Bin_prot.Write.writer =
     fun buf ~pos -> function
     | v1, v2 ->
       let pos = bin_write_array bin_write_float buf ~pos v1 in
@@ -976,6 +1017,12 @@ end = struct
 
     let _ = bin_writer_t
 
+    let bin_writer_t__local : t Bin_prot.Type_class.writer__local =
+      { size = bin_size_t__local; write = bin_write_t__local }
+    ;;
+
+    let _ = bin_writer_t__local
+
     let __bin_read_t__ : t Bin_prot.Read.vtag_reader =
       fun _buf ~pos_ref _vint ->
       match
@@ -1085,6 +1132,18 @@ end = struct
       ;;
 
       let _ = bin_writer_t
+
+      let bin_writer_t__local
+        : 'a.
+        'a Bin_prot.Type_class.writer__local -> 'a t Bin_prot.Type_class.writer__local
+        =
+        fun bin_writer_a ->
+        { size = (fun v -> bin_size_t__local bin_writer_a.size v)
+        ; write = (fun buf ~pos v -> bin_write_t__local bin_writer_a.write buf ~pos v)
+        }
+      ;;
+
+      let _ = bin_writer_t__local
 
       let __bin_read_t__ : 'a. 'a Bin_prot.Read.reader -> 'a t Bin_prot.Read.vtag_reader =
         fun _of__a _buf ~pos_ref _vint ->
@@ -1205,6 +1264,12 @@ end = struct
     ;;
 
     let _ = bin_writer_t
+
+    let bin_writer_t__local : t Bin_prot.Type_class.writer__local =
+      { size = bin_size_t__local; write = bin_write_t__local }
+    ;;
+
+    let _ = bin_writer_t__local
 
     let __bin_read_t__ : t Bin_prot.Read.vtag_reader =
       fun _buf ~pos_ref _vint ->
@@ -1332,6 +1397,18 @@ end = struct
 
       let _ = bin_writer_t
 
+      let bin_writer_t__local
+        : 'a.
+        'a Bin_prot.Type_class.writer__local -> 'a t Bin_prot.Type_class.writer__local
+        =
+        fun bin_writer_a ->
+        { size = (fun v -> bin_size_t__local bin_writer_a.size v)
+        ; write = (fun buf ~pos v -> bin_write_t__local bin_writer_a.write buf ~pos v)
+        }
+      ;;
+
+      let _ = bin_writer_t__local
+
       let __bin_read_t__ : 'a. 'a Bin_prot.Read.reader -> 'a t Bin_prot.Read.vtag_reader =
         fun _of__a _buf ~pos_ref _vint ->
         match
@@ -1451,6 +1528,12 @@ end = struct
     ;;
 
     let _ = bin_writer_t
+
+    let bin_writer_t__local : t Bin_prot.Type_class.writer__local =
+      { size = bin_size_t__local; write = bin_write_t__local }
+    ;;
+
+    let _ = bin_writer_t__local
 
     let __bin_read_t__ : t Bin_prot.Read.vtag_reader =
       fun _buf ~pos_ref _vint ->
@@ -1573,6 +1656,18 @@ end = struct
 
       let _ = bin_writer_t
 
+      let bin_writer_t__local
+        : 'a.
+        'a Bin_prot.Type_class.writer__local -> 'a t Bin_prot.Type_class.writer__local
+        =
+        fun bin_writer_a ->
+        { size = (fun v -> bin_size_t__local bin_writer_a.size v)
+        ; write = (fun buf ~pos v -> bin_write_t__local bin_writer_a.write buf ~pos v)
+        }
+      ;;
+
+      let _ = bin_writer_t__local
+
       let __bin_read_t__ : 'a. 'a Bin_prot.Read.reader -> 'a t Bin_prot.Read.vtag_reader =
         fun _of__a _buf ~pos_ref _vint ->
         match
@@ -1687,6 +1782,11 @@ module With_any_param : sig
       : ('a : any).
       ('a : any) Bin_prot.Type_class.writer -> ('a : any) t Bin_prot.Type_class.writer
 
+    val bin_writer_t__local
+      : ('a : any).
+      ('a : any) Bin_prot.Type_class.writer__local
+      -> ('a : any) t Bin_prot.Type_class.writer__local
+
     val bin_read_t
       : ('a : any).
       ('a : any) Bin_prot.Read.reader -> ('a : any) t Bin_prot.Read.reader
@@ -1715,7 +1815,7 @@ end = struct
     let _group =
       Bin_prot.Shape.group
         (Bin_prot.Shape.Location.of_string
-           "ppx/ppx_bin_prot/test/deriving_inline.ml:1712:2")
+           "ppx/ppx_bin_prot/test/deriving_inline.ml:1812:2")
         [ ( Bin_prot.Shape.Tid.of_string "t"
           , [ Bin_prot.Shape.Vid.of_string "a" ]
           , Bin_prot.Shape.variant [ "A", [] ] )
@@ -1813,7 +1913,7 @@ end = struct
     let _group =
       Bin_prot.Shape.group
         (Bin_prot.Shape.Location.of_string
-           "ppx/ppx_bin_prot/test/deriving_inline.ml:1712:2")
+           "ppx/ppx_bin_prot/test/deriving_inline.ml:1812:2")
         [ ( Bin_prot.Shape.Tid.of_string "t"
           , [ Bin_prot.Shape.Vid.of_string "a" ]
           , Bin_prot.Shape.variant [ "A", [] ] )
@@ -1873,6 +1973,19 @@ end = struct
   ;;
 
   let _ = bin_writer_t
+
+  let bin_writer_t__local
+    : ('a : any).
+    ('a : any) Bin_prot.Type_class.writer__local
+    -> ('a : any) t Bin_prot.Type_class.writer__local
+    =
+    fun bin_writer_a ->
+    { size = (fun v -> bin_size_t__local bin_writer_a.size v)
+    ; write = (fun buf ~pos v -> bin_write_t__local bin_writer_a.write buf ~pos v)
+    }
+  ;;
+
+  let _ = bin_writer_t__local
 
   let __bin_read_t__
     : ('a : any).
@@ -1994,6 +2107,12 @@ end = struct
 
   let _ = bin_writer_t
 
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local =
+    { size = bin_size_t__local; write = bin_write_t__local }
+  ;;
+
+  let _ = bin_writer_t__local
+
   let __bin_read_t__ : t Bin_prot.Read.vtag_reader =
     fun _buf ~pos_ref _vint ->
     match
@@ -2032,6 +2151,339 @@ end = struct
   ;;
 
   let _ = bin_t
+
+  [@@@end]
+end
+
+module Recursive_type_alias : sig
+  type ab =
+    | A of a
+    | B of int
+
+  and a = ab [@@deriving_inline bin_io]
+
+  include sig
+    [@@@ocaml.warning "-32"]
+
+    val bin_shape_ab : Bin_prot.Shape.t
+    val bin_shape_a : Bin_prot.Shape.t
+    val bin_size_ab : ab Bin_prot.Size.sizer
+    val bin_write_ab : ab Bin_prot.Write.writer
+    val bin_writer_ab : ab Bin_prot.Type_class.writer
+    val bin_size_a : a Bin_prot.Size.sizer
+    val bin_write_a : a Bin_prot.Write.writer
+    val bin_writer_a : a Bin_prot.Type_class.writer
+    val bin_read_ab : ab Bin_prot.Read.reader
+    val __bin_read_ab__ : ab Bin_prot.Read.vtag_reader
+    val bin_reader_ab : ab Bin_prot.Type_class.reader
+    val bin_read_a : a Bin_prot.Read.reader
+    val __bin_read_a__ : a Bin_prot.Read.vtag_reader
+    val bin_reader_a : a Bin_prot.Type_class.reader
+    val bin_ab : ab Bin_prot.Type_class.t
+    val bin_a : a Bin_prot.Type_class.t
+  end
+  [@@ocaml.doc "@inline"]
+
+  [@@@end]
+end = struct
+  type ab =
+    | A of a
+    | B of int
+
+  and a = ab [@@deriving_inline bin_io]
+
+  let _ = fun (_ : ab) -> ()
+  let _ = fun (_ : a) -> ()
+
+  let bin_shape_ab, bin_shape_a =
+    let _group =
+      Bin_prot.Shape.group
+        (Bin_prot.Shape.Location.of_string
+           "ppx/ppx_bin_prot/test/deriving_inline.ml:2191:2")
+        [ ( Bin_prot.Shape.Tid.of_string "ab"
+          , []
+          , Bin_prot.Shape.variant
+              [ "A", [ (Bin_prot.Shape.rec_app (Bin_prot.Shape.Tid.of_string "a")) [] ]
+              ; "B", [ bin_shape_int ]
+              ] )
+        ; ( Bin_prot.Shape.Tid.of_string "a"
+          , []
+          , (Bin_prot.Shape.rec_app (Bin_prot.Shape.Tid.of_string "ab")) [] )
+        ]
+    in
+    ( (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "ab")) []
+    , (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "a")) [] )
+  ;;
+
+  let _ = bin_shape_ab
+  and _ = bin_shape_a
+
+  let rec bin_size_ab : ab Bin_prot.Size.sizer = function
+    | A v1 ->
+      let size = 1 in
+      Bin_prot.Common.( + ) size (bin_size_a v1)
+    | B v1 ->
+      let size = 1 in
+      Bin_prot.Common.( + ) size (bin_size_int v1)
+
+  and bin_size_a : a Bin_prot.Size.sizer = fun v -> bin_size_ab v
+
+  let _ = bin_size_ab
+  and _ = bin_size_a
+
+  let rec bin_write_ab : ab Bin_prot.Write.writer =
+    fun buf ~pos -> function
+    | A v1 ->
+      let pos = Bin_prot.Write.bin_write_int_8bit buf ~pos 0 in
+      bin_write_a buf ~pos v1
+    | B v1 ->
+      let pos = Bin_prot.Write.bin_write_int_8bit buf ~pos 1 in
+      bin_write_int buf ~pos v1
+
+  and bin_write_a : a Bin_prot.Write.writer = fun buf ~pos v -> bin_write_ab buf ~pos v
+
+  let _ = bin_write_ab
+  and _ = bin_write_a
+
+  let bin_writer_ab : ab Bin_prot.Type_class.writer =
+    { size = bin_size_ab; write = bin_write_ab }
+
+  and bin_writer_a : a Bin_prot.Type_class.writer =
+    { size = bin_size_a; write = bin_write_a }
+  ;;
+
+  let _ = bin_writer_ab
+  and _ = bin_writer_a
+
+  let rec __bin_read_ab__ : ab Bin_prot.Read.vtag_reader =
+    fun _buf ~pos_ref _vint ->
+    match
+      Bin_prot.Common.raise_variant_wrong_type
+        "deriving_inline.ml.Recursive_type_alias.ab"
+        !pos_ref
+    with
+    | (_ : Bin_prot.Common.nothing) -> .
+
+  and __bin_read_a__ : a Bin_prot.Read.vtag_reader =
+    fun buf ~pos_ref vint -> __bin_read_ab__ buf ~pos_ref vint
+
+  and bin_read_ab : ab Bin_prot.Read.reader =
+    fun buf ~pos_ref ->
+    match Bin_prot.Read.bin_read_int_8bit buf ~pos_ref with
+    | 0 ->
+      let arg_1 = bin_read_a buf ~pos_ref in
+      A arg_1
+    | 1 ->
+      let arg_1 = bin_read_int buf ~pos_ref in
+      B arg_1
+    | _ ->
+      Bin_prot.Common.raise_read_error
+        (Bin_prot.Common.ReadError.Sum_tag "deriving_inline.ml.Recursive_type_alias.ab")
+        !pos_ref
+
+  and bin_read_a : a Bin_prot.Read.reader = fun buf ~pos_ref -> bin_read_ab buf ~pos_ref
+
+  let _ = __bin_read_ab__
+  and _ = __bin_read_a__
+  and _ = bin_read_ab
+  and _ = bin_read_a
+
+  let bin_reader_ab : ab Bin_prot.Type_class.reader =
+    { read = bin_read_ab; vtag_read = __bin_read_ab__ }
+
+  and bin_reader_a : a Bin_prot.Type_class.reader =
+    { read = bin_read_a; vtag_read = __bin_read_a__ }
+  ;;
+
+  let _ = bin_reader_ab
+  and _ = bin_reader_a
+
+  let bin_ab =
+    ({ writer = bin_writer_ab; reader = bin_reader_ab; shape = bin_shape_ab }
+     : _ Bin_prot.Type_class.t)
+
+  and bin_a =
+    ({ writer = bin_writer_a; reader = bin_reader_a; shape = bin_shape_a }
+     : _ Bin_prot.Type_class.t)
+  ;;
+
+  let _ = bin_ab
+  and _ = bin_a
+
+  [@@@end]
+end
+
+module Recursive_type_alias_with_params = struct
+  type 'p ab =
+    | A of 'p a
+    | B of int
+
+  and 'p a = 'p ab [@@deriving_inline bin_io]
+
+  let _ = fun (_ : 'p ab) -> ()
+  let _ = fun (_ : 'p a) -> ()
+
+  let bin_shape_ab, bin_shape_a =
+    let _group =
+      Bin_prot.Shape.group
+        (Bin_prot.Shape.Location.of_string
+           "ppx/ppx_bin_prot/test/deriving_inline.ml:2319:2")
+        [ ( Bin_prot.Shape.Tid.of_string "ab"
+          , [ Bin_prot.Shape.Vid.of_string "p" ]
+          , Bin_prot.Shape.variant
+              [ ( "A"
+                , [ (Bin_prot.Shape.rec_app (Bin_prot.Shape.Tid.of_string "a"))
+                      [ Bin_prot.Shape.var
+                          (Bin_prot.Shape.Location.of_string
+                             "ppx/ppx_bin_prot/test/deriving_inline.ml:2320:11")
+                          (Bin_prot.Shape.Vid.of_string "p")
+                      ]
+                  ] )
+              ; "B", [ bin_shape_int ]
+              ] )
+        ; ( Bin_prot.Shape.Tid.of_string "a"
+          , [ Bin_prot.Shape.Vid.of_string "p" ]
+          , (Bin_prot.Shape.rec_app (Bin_prot.Shape.Tid.of_string "ab"))
+              [ Bin_prot.Shape.var
+                  (Bin_prot.Shape.Location.of_string
+                     "ppx/ppx_bin_prot/test/deriving_inline.ml:2323:13")
+                  (Bin_prot.Shape.Vid.of_string "p")
+              ] )
+        ]
+    in
+    ( (fun p -> (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "ab")) [ p ])
+    , fun p -> (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "a")) [ p ] )
+  ;;
+
+  let _ = bin_shape_ab
+  and _ = bin_shape_a
+
+  let rec bin_size_ab : 'p. 'p Bin_prot.Size.sizer -> 'p ab Bin_prot.Size.sizer =
+    fun _size_of_p -> function
+    | A v1 ->
+      let size = 1 in
+      Bin_prot.Common.( + ) size (bin_size_a _size_of_p v1)
+    | B v1 ->
+      let size = 1 in
+      Bin_prot.Common.( + ) size (bin_size_int v1)
+
+  and bin_size_a : 'p. 'p Bin_prot.Size.sizer -> 'p a Bin_prot.Size.sizer =
+    fun _size_of_p v -> bin_size_ab _size_of_p v
+  ;;
+
+  let _ = bin_size_ab
+  and _ = bin_size_a
+
+  let rec bin_write_ab : 'p. 'p Bin_prot.Write.writer -> 'p ab Bin_prot.Write.writer =
+    fun _write_p buf ~pos -> function
+    | A v1 ->
+      let pos = Bin_prot.Write.bin_write_int_8bit buf ~pos 0 in
+      bin_write_a _write_p buf ~pos v1
+    | B v1 ->
+      let pos = Bin_prot.Write.bin_write_int_8bit buf ~pos 1 in
+      bin_write_int buf ~pos v1
+
+  and bin_write_a : 'p. 'p Bin_prot.Write.writer -> 'p a Bin_prot.Write.writer =
+    fun _write_p buf ~pos v -> bin_write_ab _write_p buf ~pos v
+  ;;
+
+  let _ = bin_write_ab
+  and _ = bin_write_a
+
+  let bin_writer_ab
+    : 'p. 'p Bin_prot.Type_class.writer -> 'p ab Bin_prot.Type_class.writer
+    =
+    fun bin_writer_p ->
+    { size = (fun v -> bin_size_ab bin_writer_p.size v)
+    ; write = (fun buf ~pos v -> bin_write_ab bin_writer_p.write buf ~pos v)
+    }
+
+  and bin_writer_a : 'p. 'p Bin_prot.Type_class.writer -> 'p a Bin_prot.Type_class.writer =
+    fun bin_writer_p ->
+    { size = (fun v -> bin_size_a bin_writer_p.size v)
+    ; write = (fun buf ~pos v -> bin_write_a bin_writer_p.write buf ~pos v)
+    }
+  ;;
+
+  let _ = bin_writer_ab
+  and _ = bin_writer_a
+
+  let rec __bin_read_ab__ : 'p. 'p Bin_prot.Read.reader -> 'p ab Bin_prot.Read.vtag_reader
+    =
+    fun _of__p _buf ~pos_ref _vint ->
+    match
+      Bin_prot.Common.raise_variant_wrong_type
+        "deriving_inline.ml.Recursive_type_alias_with_params.ab"
+        !pos_ref
+    with
+    | (_ : Bin_prot.Common.nothing) -> .
+
+  and __bin_read_a__ : 'p. 'p Bin_prot.Read.reader -> 'p a Bin_prot.Read.vtag_reader =
+    fun _of__p buf ~pos_ref vint -> (__bin_read_ab__ _of__p) buf ~pos_ref vint
+
+  and bin_read_ab : 'p. 'p Bin_prot.Read.reader -> 'p ab Bin_prot.Read.reader =
+    fun _of__p buf ~pos_ref ->
+    match Bin_prot.Read.bin_read_int_8bit buf ~pos_ref with
+    | 0 ->
+      let arg_1 = (bin_read_a _of__p) buf ~pos_ref in
+      A arg_1
+    | 1 ->
+      let arg_1 = bin_read_int buf ~pos_ref in
+      B arg_1
+    | _ ->
+      Bin_prot.Common.raise_read_error
+        (Bin_prot.Common.ReadError.Sum_tag
+           "deriving_inline.ml.Recursive_type_alias_with_params.ab")
+        !pos_ref
+
+  and bin_read_a : 'p. 'p Bin_prot.Read.reader -> 'p a Bin_prot.Read.reader =
+    fun _of__p buf ~pos_ref -> (bin_read_ab _of__p) buf ~pos_ref
+  ;;
+
+  let _ = __bin_read_ab__
+  and _ = __bin_read_a__
+  and _ = bin_read_ab
+  and _ = bin_read_a
+
+  let bin_reader_ab
+    : 'p. 'p Bin_prot.Type_class.reader -> 'p ab Bin_prot.Type_class.reader
+    =
+    fun bin_reader_p ->
+    { read = (fun buf ~pos_ref -> (bin_read_ab bin_reader_p.read) buf ~pos_ref)
+    ; vtag_read =
+        (fun buf ~pos_ref vtag -> (__bin_read_ab__ bin_reader_p.read) buf ~pos_ref vtag)
+    }
+
+  and bin_reader_a : 'p. 'p Bin_prot.Type_class.reader -> 'p a Bin_prot.Type_class.reader =
+    fun bin_reader_p ->
+    { read = (fun buf ~pos_ref -> (bin_read_a bin_reader_p.read) buf ~pos_ref)
+    ; vtag_read =
+        (fun buf ~pos_ref vtag -> (__bin_read_a__ bin_reader_p.read) buf ~pos_ref vtag)
+    }
+  ;;
+
+  let _ = bin_reader_ab
+  and _ = bin_reader_a
+
+  let bin_ab =
+    (fun bin_p ->
+       { writer = bin_writer_ab bin_p.writer
+       ; reader = bin_reader_ab bin_p.reader
+       ; shape = bin_shape_ab bin_p.shape
+       }
+     : _ Bin_prot.Type_class.t -> _ Bin_prot.Type_class.t)
+
+  and bin_a =
+    (fun bin_p ->
+       { writer = bin_writer_a bin_p.writer
+       ; reader = bin_reader_a bin_p.reader
+       ; shape = bin_shape_a bin_p.shape
+       }
+     : _ Bin_prot.Type_class.t -> _ Bin_prot.Type_class.t)
+  ;;
+
+  let _ = bin_ab
+  and _ = bin_a
 
   [@@@end]
 end

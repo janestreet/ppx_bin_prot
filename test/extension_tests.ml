@@ -7,7 +7,7 @@ module _ = struct
       { a : int
       ; b : string
       }
-    [@@deriving bin_io]
+    [@@deriving bin_io ~localize]
   end
 
   open T'
@@ -19,6 +19,7 @@ module _ = struct
   let _ = [%bin_size: t]
   let _ = [%bin_write: t]
   let _ = [%bin_writer: t]
+  let (_ : t Bin_prot.Type_class.writer__local) = [%bin_writer_local: t]
   let (_ : t Bin_prot.Read.reader) = [%bin_read: t]
   let (_ : t Bin_prot.Type_class.reader) = [%bin_reader: t]
   let _ = [%bin_type_class: t]
@@ -38,6 +39,7 @@ module _ = struct
   let _ = [%bin_size: [ `A | `B of int ]]
   let _ = [%bin_write: [ `A | `B of int ]]
   let _ = [%bin_writer: [ `A | `B of int ]]
+  let (_ : t Bin_prot.Type_class.writer__local) = [%bin_writer_local: [ `A | `B of int ]]
   let (_ : t Bin_prot.Read.reader) = [%bin_read: [ `A | `B of int ]]
   let (_ : t Bin_prot.Type_class.reader) = [%bin_reader: [ `A | `B of int ]]
   let _ = [%bin_type_class: [ `A | `B of int ]]

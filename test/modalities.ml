@@ -74,6 +74,7 @@ module Bin_write_local : sig
     val bin_write_t : t Bin_prot.Write.writer @@ portable
     val bin_write_t__local : t Bin_prot.Write.writer__local @@ portable
     val bin_writer_t : t Bin_prot.Type_class.writer @@ portable
+    val bin_writer_t__local : t Bin_prot.Type_class.writer__local @@ portable
   end
   [@@ocaml.doc "@inline"]
 
@@ -101,6 +102,12 @@ end = struct
 
   let _ = bin_writer_t
 
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local @ portable =
+    { size = bin_size_t__local; write = bin_write_t__local }
+  ;;
+
+  let _ = bin_writer_t__local
+
   [@@@end]
 end
 
@@ -115,6 +122,7 @@ module%template [@mode local] Bin_write : sig
     val bin_write_t : t Bin_prot.Write.writer @@ portable
     val bin_write_t__local : t Bin_prot.Write.writer__local @@ portable
     val bin_writer_t : t Bin_prot.Type_class.writer @@ portable
+    val bin_writer_t__local : t Bin_prot.Type_class.writer__local @@ portable
   end
   [@@ocaml.doc "@inline"]
 
@@ -141,6 +149,12 @@ end = struct
   ;;
 
   let _ = bin_writer_t
+
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local @ portable =
+    { size = bin_size_t__local; write = bin_write_t__local }
+  ;;
+
+  let _ = bin_writer_t__local
 
   [@@@end]
 end
@@ -225,7 +239,7 @@ end = struct
   let bin_shape_t @ portable =
     let _group =
       Bin_prot.Shape.group
-        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:221:2")
+        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:235:2")
         [ Bin_prot.Shape.Tid.of_string "t", [], bin_shape_int ]
     in
     (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "t")) []
@@ -282,7 +296,7 @@ end = struct
   let bin_shape_t @ portable =
     let _group =
       Bin_prot.Shape.group
-        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:278:2")
+        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:292:2")
         [ Bin_prot.Shape.Tid.of_string "t", [], bin_shape_int ]
     in
     (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "t")) []
@@ -307,6 +321,12 @@ end = struct
   ;;
 
   let _ = bin_writer_t
+
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local @ portable =
+    { size = bin_size_t__local; write = bin_write_t__local }
+  ;;
+
+  let _ = bin_writer_t__local
   let __bin_read_t__ : t Bin_prot.Read.vtag_reader @ portable = __bin_read_int__
   let _ = __bin_read_t__
   let bin_read_t : t Bin_prot.Read.reader @ portable = bin_read_int
@@ -347,7 +367,7 @@ end = struct
   let bin_shape_t @ portable =
     let _group =
       Bin_prot.Shape.group
-        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:343:2")
+        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:363:2")
         [ Bin_prot.Shape.Tid.of_string "t", [], bin_shape_int ]
     in
     (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "t")) []
@@ -372,6 +392,12 @@ end = struct
   ;;
 
   let _ = bin_writer_t
+
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local @ portable =
+    { size = bin_size_t__local; write = bin_write_t__local }
+  ;;
+
+  let _ = bin_writer_t__local
   let __bin_read_t__ : t Bin_prot.Read.vtag_reader @ portable = __bin_read_int__
   let _ = __bin_read_t__
   let bin_read_t : t Bin_prot.Read.reader @ portable = bin_read_int
@@ -452,14 +478,14 @@ end = struct
   let (bin_shape_t, bin_shape_u) @ portable =
     let _group =
       Bin_prot.Shape.group
-        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:442:2")
+        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:468:2")
         [ ( Bin_prot.Shape.Tid.of_string "t"
           , [ Bin_prot.Shape.Vid.of_string "a" ]
           , Bin_prot.Shape.record
               [ ( "a"
                 , Bin_prot.Shape.var
                     (Bin_prot.Shape.Location.of_string
-                       "ppx/ppx_bin_prot/test/modalities.ml:443:10")
+                       "ppx/ppx_bin_prot/test/modalities.ml:469:10")
                     (Bin_prot.Shape.Vid.of_string "a") )
               ; "u", (Bin_prot.Shape.rec_app (Bin_prot.Shape.Tid.of_string "u")) []
               ] )

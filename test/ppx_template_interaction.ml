@@ -13,6 +13,7 @@ module%template With_bin_write : sig
     val bin_write_t : t Bin_prot.Write.writer
     val bin_write_t__local : t Bin_prot.Write.writer__local
     val bin_writer_t : t Bin_prot.Type_class.writer
+    val bin_writer_t__local : t Bin_prot.Type_class.writer__local
   end
   [@@ocaml.doc "@inline"]
 
@@ -35,6 +36,12 @@ end = struct
   ;;
 
   let _ = bin_writer_t
+
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local =
+    { size = bin_size_t__local; write = bin_write_t__local }
+  ;;
+
+  let _ = bin_writer_t__local
 
   [@@@end]
 end
@@ -71,7 +78,7 @@ end = struct
     let _group =
       Bin_prot.Shape.group
         (Bin_prot.Shape.Location.of_string
-           "ppx/ppx_bin_prot/test/ppx_template_interaction.ml:66:2")
+           "ppx/ppx_bin_prot/test/ppx_template_interaction.ml:73:2")
         [ Bin_prot.Shape.Tid.of_string "t", [], bin_shape_int ]
     in
     (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "t")) []
@@ -92,6 +99,12 @@ end = struct
   ;;
 
   let _ = bin_writer_t
+
+  let bin_writer_t__local : t Bin_prot.Type_class.writer__local =
+    { size = bin_size_t__local; write = bin_write_t__local }
+  ;;
+
+  let _ = bin_writer_t__local
   let __bin_read_t__ : t Bin_prot.Read.vtag_reader = __bin_read_int__
   let _ = __bin_read_t__
   let bin_read_t : t Bin_prot.Read.reader = bin_read_int
@@ -134,7 +147,7 @@ let bin_shape_t, bin_shape_t__word =
   let _group =
     Bin_prot.Shape.group
       (Bin_prot.Shape.Location.of_string
-         "ppx/ppx_bin_prot/test/ppx_template_interaction.ml:128:0")
+         "ppx/ppx_bin_prot/test/ppx_template_interaction.ml:141:0")
       [ Bin_prot.Shape.Tid.of_string "t", [], Bin_prot.Shape.variant []
       ; Bin_prot.Shape.Tid.of_string "t__word", [], Bin_prot.Shape.variant []
       ]
@@ -184,7 +197,7 @@ let __bin_read_t__ : t Bin_prot.Read.vtag_reader =
   with
   | (_ : Bin_prot.Common.nothing) -> .
 
-and __bin_read_t__word__ : t__word Bin_prot.Read.vtag_reader =
+and __bin_read_t____word : t__word Bin_prot.Read.vtag_reader =
   fun _buf ~pos_ref _vint ->
   match
     Bin_prot.Common.raise_variant_wrong_type
@@ -195,7 +208,7 @@ and __bin_read_t__word__ : t__word Bin_prot.Read.vtag_reader =
 ;;
 
 let _ = __bin_read_t__
-and _ = __bin_read_t__word__
+and _ = __bin_read_t____word
 
 let bin_read_t : t Bin_prot.Read.reader =
   fun _buf ~pos_ref ->
@@ -217,7 +230,7 @@ let bin_reader_t : t Bin_prot.Type_class.reader =
   { read = bin_read_t; vtag_read = __bin_read_t__ }
 
 and bin_reader_t__word : t__word Bin_prot.Type_class.reader =
-  { read = bin_read_t__word; vtag_read = __bin_read_t__word__ }
+  { read = bin_read_t__word; vtag_read = __bin_read_t____word }
 ;;
 
 let _ = bin_reader_t
