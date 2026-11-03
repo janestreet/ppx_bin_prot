@@ -73,7 +73,7 @@ end
 [%%expect
   {|
 Line _, characters _-_:
-Error: This expression has type bool but an expression was expected of type
+Error: The value uuid has type bool but an expression was expected of type
          Shape.Uuid.t
 |}]
 
@@ -298,7 +298,7 @@ end
 [%%expect
   {|
 Line _, characters _-_:
-Error: This expression has type bool but an expression was expected of type
+Error: The value uuid has type bool but an expression was expected of type
          Shape.Uuid.t
 |}]
 

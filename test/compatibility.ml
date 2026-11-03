@@ -8,7 +8,7 @@ open Type_class
 open Bin_prot.Std
 
 module Array1_extras (M : sig
-    type t [@@deriving equal ~localize, sexp_of]
+    type t [@@deriving equal, sexp_of]
   end) =
 struct
   let to_list : type a b c. (a, b, c) Array1.t -> a list =
@@ -26,18 +26,16 @@ struct
 end
 
 module Common = struct
-  type tuple = float * string * int64
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  type tuple = float * string * int64 [@@deriving bin_io, bin_io, equal, sexp_of]
 
   type 'a record =
     { a : int
     ; b : 'a
     ; c : 'a option
     }
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  [@@deriving bin_io, bin_io, equal, sexp_of]
 
-  type 'a singleton_record = { y : 'a }
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  type 'a singleton_record = { y : 'a } [@@deriving bin_io, bin_io, equal, sexp_of]
 
   type 'a inline_record =
     | IR of
@@ -46,57 +44,50 @@ module Common = struct
         ; ir_c : 'a option
         }
     | Other of int
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  [@@deriving bin_io, bin_io, equal, sexp_of]
 
   type 'a sum =
     | Foo
     | Bar of int
     | Bla of 'a * string
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  [@@deriving bin_io, bin_io, equal, sexp_of]
 
   type 'a variant =
     [ `Foo
     | `Bar of int
     | `Bla of 'a * string
     ]
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  [@@deriving bin_io, bin_io, equal, sexp_of]
 
   type variant_extension =
     [ float variant
     | `Baz of int * float
     ]
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  [@@deriving bin_io, bin_io, equal, sexp_of]
 
   type 'a poly_app =
     (tuple * int singleton_record * 'a record * 'a inline_record) variant sum list
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  [@@deriving bin_io, bin_io, equal, sexp_of]
 
   type 'a rec_t1 = RecFoo1 of 'a rec_t2
 
   and 'a rec_t2 =
     | RecFoo2 of 'a poly_app * 'a rec_t1
     | RecNone
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  [@@deriving bin_io, bin_io, equal, sexp_of]
 
-  type 'a poly_id = 'a rec_t1
-  [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
-
-  type el = float poly_id [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
-  type els = el array [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+  type 'a poly_id = 'a rec_t1 [@@deriving bin_io, bin_io, equal, sexp_of]
+  type el = float poly_id [@@deriving bin_io, bin_io, equal, sexp_of]
+  type els = el array [@@deriving bin_io, bin_io, equal, sexp_of]
 
   module Wildcard : sig
-    type _ transparent = int
-    [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
-
-    type _ opaque [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+    type _ transparent = int [@@deriving bin_io, bin_io, equal, sexp_of]
+    type _ opaque [@@deriving bin_io, bin_io, equal, sexp_of]
 
     val opaque_examples : int opaque list
   end = struct
-    type _ transparent = int
-    [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
-
-    type 'a opaque = 'a option
-    [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+    type _ transparent = int [@@deriving bin_io, bin_io, equal, sexp_of]
+    type 'a opaque = 'a option [@@deriving bin_io, bin_io, equal, sexp_of]
 
     let opaque_examples = [ None; Some 0; Some 1 ]
   end
@@ -128,7 +119,7 @@ module Common = struct
     let new_els = bin_read_els buf ~pos_ref in
     Expect_test_helpers_base.require_equal
       (module struct
-        type t = float poly_id Array.t [@@deriving equal ~localize, sexp_of]
+        type t = float poly_id Array.t [@@deriving equal, sexp_of]
       end)
       ~message:"new_els and els not equal"
       els
@@ -201,7 +192,7 @@ module%test Inline = struct
   let%expect_test "simple tuple" =
     check_compatible
       (module struct
-        type t = Common.tuple [@@deriving equal ~localize, sexp_of]
+        type t = Common.tuple [@@deriving equal, sexp_of]
       end)
       [ 50.5, "hello", 1234L ]
       Common.bin_tuple
@@ -213,7 +204,7 @@ module%test Inline = struct
   let%expect_test "redefine tuple" =
     check_compatible
       (module struct
-        type t = Common.tuple [@@deriving equal ~localize, sexp_of]
+        type t = Common.tuple [@@deriving equal, sexp_of]
       end)
       [ 50.5, "hello", 1234L ]
       Common.bin_tuple
@@ -225,7 +216,7 @@ module%test Inline = struct
   let%expect_test "simple variant" =
     check_compatible
       (module struct
-        type t = float Common.variant [@@deriving equal ~localize, sexp_of]
+        type t = float Common.variant [@@deriving equal, sexp_of]
       end)
       [ `Foo; `Bar 8; `Bla (33.3, "world") ]
       (Common.bin_variant bin_float)
@@ -242,7 +233,7 @@ module%test Inline = struct
           | `Bar of int
           | `Bla of float * string
           ]
-        [@@deriving equal ~localize, sexp_of]
+        [@@deriving equal, sexp_of]
       end)
       [ `Foo; `Bar 8; `Bla (33.3, "world") ]
       (Common.bin_variant bin_float)
@@ -258,7 +249,7 @@ module%test Inline = struct
           [ float Common.variant
           | `Baz of int * float
           ]
-        [@@deriving equal ~localize, sexp_of]
+        [@@deriving equal, sexp_of]
       end)
       [ `Foo; `Bar 8; `Bla (33.3, "world"); `Baz (17, 17.71) ]
       Common.bin_variant_extension
@@ -271,7 +262,7 @@ module%test Inline = struct
     check_compatible
       (module struct
         type t = [ `Foo | `Bar of int | `Bla of int * string ] Common.singleton_record
-        [@@deriving equal ~localize, sexp_of]
+        [@@deriving equal, sexp_of]
       end)
       [ { Common.y = `Foo }; { y = `Bar 42 }; { y = `Bla (42, "world") } ]
       (Common.bin_singleton_record (Common.bin_variant bin_int))
@@ -284,7 +275,7 @@ module%test Inline = struct
   let%expect_test "transparent wildcard" =
     check_compatible
       (module struct
-        type t = string Common.Wildcard.transparent [@@deriving equal ~localize, sexp_of]
+        type t = string Common.Wildcard.transparent [@@deriving equal, sexp_of]
       end)
       [ 1; 2; 3 ]
       (Common.Wildcard.bin_transparent bin_string)
@@ -296,7 +287,7 @@ module%test Inline = struct
   let%expect_test "opaque wildcard" =
     check_compatible
       (module struct
-        type t = int Common.Wildcard.opaque [@@deriving equal ~localize, sexp_of]
+        type t = int Common.Wildcard.opaque [@@deriving equal, sexp_of]
       end)
       Common.Wildcard.opaque_examples
       (Common.Wildcard.bin_opaque bin_int)
@@ -308,7 +299,7 @@ end
 
 module%test Local = struct
   module type S = sig
-    type t [@@deriving bin_io ~localize]
+    type t [@@deriving bin_io]
 
     include Expect_test_helpers_base.With_equal with type t := t
   end
@@ -316,14 +307,14 @@ module%test Local = struct
   let check_compatible : type a. (module S with type t = a) -> a list -> unit =
     fun (module M) xs ->
     List.iter xs ~f:(fun x ->
-      if phys_equal M.bin_write_t (M.bin_write_t__local :> _ Write.writer)
+      if phys_equal M.bin_write_t (M.bin_write_t :> _ Write.writer)
       then print_endline "bin_write_t = bin_write_t__local"
       else (
         Expect_test_helpers_base.require_equal
           (module Int)
           ~message:"bin_size differs from bin_size_local"
           (M.bin_size_t x)
-          (M.bin_size_t__local x);
+          (M.bin_size_t x);
         let buf = bin_dump M.bin_writer_t x in
         Expect_test_helpers_base.require_equal
           (module struct
@@ -333,8 +324,8 @@ module%test Local = struct
           end)
           ~message:"incorrect bin dump from local writer"
           (bin_dump
-             { size = (M.bin_size_t__local :> _ Size.sizer)
-             ; write = (M.bin_write_t__local :> _ Write.writer)
+             { size = (M.bin_size_t :> _ Size.sizer)
+             ; write = (M.bin_write_t :> _ Write.writer)
              }
              x)
           buf;
@@ -349,8 +340,7 @@ module%test Local = struct
   let%expect_test "tuple" =
     check_compatible
       (module struct
-        type t = Common.tuple
-        [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+        type t = Common.tuple [@@deriving bin_io, bin_io, equal, sexp_of]
       end)
       [ 1., "hi", 2L; Float.infinity, "", 0L ]
   ;;
@@ -358,8 +348,7 @@ module%test Local = struct
   let%expect_test "variant" =
     check_compatible
       (module struct
-        type t = float Common.variant
-        [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+        type t = float Common.variant [@@deriving bin_io, bin_io, equal, sexp_of]
       end)
       [ `Foo; `Bar 8; `Bla (33.3, "world") ]
   ;;
@@ -367,8 +356,7 @@ module%test Local = struct
   let%expect_test "variant_extension" =
     check_compatible
       (module struct
-        type t = Common.variant_extension
-        [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+        type t = Common.variant_extension [@@deriving bin_io, bin_io, equal, sexp_of]
       end)
       [ `Foo; `Bar 8; `Bla (33.3, "world"); `Baz (17, 17.71) ]
   ;;
@@ -377,7 +365,7 @@ module%test Local = struct
     check_compatible
       (module struct
         type t = int Common.variant Common.singleton_record
-        [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+        [@@deriving bin_io, bin_io, equal, sexp_of]
       end)
       [ { Common.y = `Foo }; { y = `Bar 42 }; { y = `Bla (42, "world") } ]
   ;;
@@ -386,7 +374,7 @@ module%test Local = struct
     check_compatible
       (module struct
         type t = string Common.Wildcard.transparent
-        [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+        [@@deriving bin_io, bin_io, equal, sexp_of]
       end)
       [ 1; 2; 3 ]
   ;;
@@ -394,8 +382,7 @@ module%test Local = struct
   let%expect_test "opaque wildcard" =
     check_compatible
       (module struct
-        type t = int Common.Wildcard.opaque
-        [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+        type t = int Common.Wildcard.opaque [@@deriving bin_io, bin_io, equal, sexp_of]
       end)
       Common.Wildcard.opaque_examples
   ;;
@@ -414,8 +401,7 @@ module%test Local = struct
     let els = Array.create ~len:10 el in
     check_compatible
       (module struct
-        type t = Common.els
-        [@@deriving bin_io ~localize, bin_io, equal ~localize, sexp_of]
+        type t = Common.els [@@deriving bin_io, bin_io, equal, sexp_of]
       end)
       [ els ]
   ;;
@@ -426,7 +412,7 @@ module%test Local = struct
         | Foo
         | Bar
         | Baz
-      [@@deriving bin_io ~localize, bin_io, enumerate, equal ~localize, sexp_of]
+      [@@deriving bin_io, bin_io, enumerate, equal, sexp_of]
     end
     in
     check_compatible (module M) M.all

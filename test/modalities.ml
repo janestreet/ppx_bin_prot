@@ -70,9 +70,7 @@ module Bin_write_local : sig
     [@@@ocaml.warning "-32"]
 
     val bin_size_t : t Bin_prot.Size.sizer
-    val bin_size_t__local : t Bin_prot.Size.sizer__local
     val bin_write_t : t Bin_prot.Write.writer
-    val bin_write_t__local : t Bin_prot.Write.writer__local
     val bin_writer_t : t Bin_prot.Type_class.writer
   end
   [@@ocaml.doc "@inline"]
@@ -82,13 +80,11 @@ end = struct
   type t = int [@@deriving_inline bin_write ~localize ~portable]
 
   let _ = fun (_ : t) -> ()
-  let bin_size_t__local : t Bin_prot.Size.sizer__local = bin_size_int__local
-  let _ = bin_size_t__local
-  let bin_size_t = (bin_size_t__local :> _ Bin_prot.Size.sizer)
   let _ = bin_size_t
-  let bin_write_t__local : t Bin_prot.Write.writer__local = bin_write_int__local
-  let _ = bin_write_t__local
-  let bin_write_t = (bin_write_t__local :> _ Bin_prot.Write.writer)
+  let bin_size_t = (bin_size_t :> _ Bin_prot.Size.sizer)
+  let _ = bin_size_t
+  let _ = bin_write_t
+  let bin_write_t = (bin_write_t :> _ Bin_prot.Write.writer)
   let _ = bin_write_t
 
   let bin_writer_t : t Bin_prot.Type_class.writer =
@@ -96,42 +92,6 @@ end = struct
   ;;
 
   let _ = bin_writer_t
-
-  [@@@end]
-end
-
-module%template [@mode local] Bin_write : sig
-  type t [@@deriving_inline (bin_write [@mode local]) ~portable]
-
-  include sig
-    [@@@ocaml.warning "-32"]
-
-    val bin_size_t : t Bin_prot.Size.sizer
-    val bin_size_t__local : t Bin_prot.Size.sizer__local
-    val bin_write_t : t Bin_prot.Write.writer
-    val bin_write_t__local : t Bin_prot.Write.writer__local
-    val bin_writer_t : t Bin_prot.Type_class.writer
-  end
-  [@@ocaml.doc "@inline"]
-
-  [@@@end]
-end = struct
-  type t = int [@@deriving_inline (bin_write [@mode local]) ~portable]
-
-  let _ = fun (_ : t) -> ()
-  let bin_size_t__local : t Bin_prot.Size.sizer__local = bin_size_int__local
-  let _ = bin_size_t__local
-  let bin_size_t = (bin_size_t__local :> _ Bin_prot.Size.sizer)
-  let _ = bin_size_t
-  let bin_write_t__local : t Bin_prot.Write.writer__local = bin_write_int__local
-  let _ = bin_write_t__local
-  let bin_write_t = (bin_write_t__local :> _ Bin_prot.Write.writer)
-  let _ = bin_write_t
-
-  let bin_writer_t : t Bin_prot.Type_class.writer =
-    { size = bin_size_t; write = bin_write_t }
-  ;;
-
   let _ = bin_writer_t
 
   [@@@end]
@@ -217,7 +177,7 @@ end = struct
   let bin_shape_t =
     let _group =
       Bin_prot.Shape.group
-        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:221:2")
+        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:235:2")
         [ Bin_prot.Shape.Tid.of_string "t", [], bin_shape_int ]
     in
     (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "t")) []
@@ -261,7 +221,7 @@ module Bin_io_local : sig
   include sig
     [@@@ocaml.warning "-32"]
 
-    include Bin_prot.Binable.S__local with type t := t
+    include Bin_prot.Binable.S with type t := t
   end
   [@@ocaml.doc "@inline"]
 
@@ -274,20 +234,18 @@ end = struct
   let bin_shape_t =
     let _group =
       Bin_prot.Shape.group
-        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:278:2")
+        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:292:2")
         [ Bin_prot.Shape.Tid.of_string "t", [], bin_shape_int ]
     in
     (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "t")) []
   ;;
 
   let _ = bin_shape_t
-  let bin_size_t__local : t Bin_prot.Size.sizer__local = bin_size_int__local
-  let _ = bin_size_t__local
-  let bin_size_t = (bin_size_t__local :> _ Bin_prot.Size.sizer)
   let _ = bin_size_t
-  let bin_write_t__local : t Bin_prot.Write.writer__local = bin_write_int__local
-  let _ = bin_write_t__local
-  let bin_write_t = (bin_write_t__local :> _ Bin_prot.Write.writer)
+  let bin_size_t = (bin_size_t :> _ Bin_prot.Size.sizer)
+  let _ = bin_size_t
+  let _ = bin_write_t
+  let bin_write_t = (bin_write_t :> _ Bin_prot.Write.writer)
   let _ = bin_write_t
 
   let bin_writer_t : t Bin_prot.Type_class.writer =
@@ -295,66 +253,6 @@ end = struct
   ;;
 
   let _ = bin_writer_t
-  let __bin_read_t__ : t Bin_prot.Read.vtag_reader = __bin_read_int__
-  let _ = __bin_read_t__
-  let bin_read_t : t Bin_prot.Read.reader = bin_read_int
-  let _ = bin_read_t
-
-  let bin_reader_t : t Bin_prot.Type_class.reader =
-    { read = bin_read_t; vtag_read = __bin_read_t__ }
-  ;;
-
-  let _ = bin_reader_t
-
-  let bin_t =
-    ({ writer = bin_writer_t; reader = bin_reader_t; shape = bin_shape_t }
-     : _ Bin_prot.Type_class.t)
-  ;;
-
-  let _ = bin_t
-
-  [@@@end]
-end
-
-module%template [@mode local] Bin_io : sig
-  type t [@@deriving_inline (bin_io [@mode local]) ~portable]
-
-  include sig
-    [@@@ocaml.warning "-32"]
-
-    include Bin_prot.Binable.S__local with type t := t
-  end
-  [@@ocaml.doc "@inline"]
-
-  [@@@end]
-end = struct
-  type t = int [@@deriving_inline (bin_io [@mode local]) ~portable]
-
-  let _ = fun (_ : t) -> ()
-
-  let bin_shape_t =
-    let _group =
-      Bin_prot.Shape.group
-        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:343:2")
-        [ Bin_prot.Shape.Tid.of_string "t", [], bin_shape_int ]
-    in
-    (Bin_prot.Shape.top_app _group (Bin_prot.Shape.Tid.of_string "t")) []
-  ;;
-
-  let _ = bin_shape_t
-  let bin_size_t__local : t Bin_prot.Size.sizer__local = bin_size_int__local
-  let _ = bin_size_t__local
-  let bin_size_t = (bin_size_t__local :> _ Bin_prot.Size.sizer)
-  let _ = bin_size_t
-  let bin_write_t__local : t Bin_prot.Write.writer__local = bin_write_int__local
-  let _ = bin_write_t__local
-  let bin_write_t = (bin_write_t__local :> _ Bin_prot.Write.writer)
-  let _ = bin_write_t
-
-  let bin_writer_t : t Bin_prot.Type_class.writer =
-    { size = bin_size_t; write = bin_write_t }
-  ;;
-
   let _ = bin_writer_t
   let __bin_read_t__ : t Bin_prot.Read.vtag_reader = __bin_read_int__
   let _ = __bin_read_t__
@@ -426,14 +324,14 @@ end = struct
   let bin_shape_t, bin_shape_u =
     let _group =
       Bin_prot.Shape.group
-        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:442:2")
+        (Bin_prot.Shape.Location.of_string "ppx/ppx_bin_prot/test/modalities.ml:468:2")
         [ ( Bin_prot.Shape.Tid.of_string "t"
           , [ Bin_prot.Shape.Vid.of_string "a" ]
           , Bin_prot.Shape.record
               [ ( "a"
                 , Bin_prot.Shape.var
                     (Bin_prot.Shape.Location.of_string
-                       "ppx/ppx_bin_prot/test/modalities.ml:443:10")
+                       "ppx/ppx_bin_prot/test/modalities.ml:469:10")
                     (Bin_prot.Shape.Vid.of_string "a") )
               ; "u", (Bin_prot.Shape.rec_app (Bin_prot.Shape.Tid.of_string "u")) []
               ] )

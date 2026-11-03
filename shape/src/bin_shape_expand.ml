@@ -1,4 +1,4 @@
-open Base
+open Ppx_helpers.Base_lite
 open Ppxlib
 open Ast_builder.Default
 
@@ -179,8 +179,8 @@ let tvars_of_def (td : type_declaration)
     List.partition_map td.ptype_params ~f:(fun (typ, _variance) ->
       let loc = typ.ptyp_loc in
       match Ppxlib_jane.Shim.Core_type.of_parsetree typ with
-      | { ptyp_desc = Ptyp_var (tvar, _); _ } -> First tvar
-      | _ -> Second (`Non_tvar loc))
+      | { ptyp_desc = Ptyp_var (tvar, _); _ } -> Left tvar
+      | _ -> Right (`Non_tvar loc))
   in
   match non_tvars with
   | `Non_tvar loc :: _ -> Error (`Non_tvar loc)
@@ -353,6 +353,7 @@ end = struct
               ~loc
               ~pat:(mk_pat bin_shape_)
               ~expr
+              ~constraint_:None
               ~modes:(if portable then [ { txt = Mode "portable"; loc } ] else [])
           ]
         in

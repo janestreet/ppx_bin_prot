@@ -1,5 +1,4 @@
-ppx_bin_prot
-============
+# ppx_bin_prot
 
 Generation of binary serialization and deserialization functions from type definitions.
 There's more information about:
@@ -106,15 +105,20 @@ To workaround that error, simply copy the constraint on the type which has the
 This ppx includes the option to support local allocation, a nonstandard OCaml
 extension available at: https://github.com/ocaml-flambda/ocaml-jst
 
-In both structures and signatures, `[@@deriving bin_io ~localize]` (and similarly
-for `bin_write` and `bin_size`) additionally generates definitions for
-`bin_write_t__local` and `bin_size_t__local` which accept locally allocated `t`s.
+In both structures and signatures, `[@@deriving bin_io ~localize]` (and similarly for
+`bin_write` and `bin_size`) additionally generates definitions which accept locally
+allocated `t`s:
+
+- `bin_write_t__local`
+- `bin_size_t__local`
+- `bin_writer_t__local`
 
 As well, the following extension points are available:
 
 ```ocaml
 [%bin_size_local: t]       : t Bin_prot.Size.sizer__local
 [%bin_write_local: t]      : t Bin_prot.Write.writer__local
+[%bin_writer_local: t]     : t Bin_prot.Type_class.writer__local
 ```
 
 No other values from this ppx currently support local allocations.
@@ -141,11 +145,12 @@ val bin_writer_t_u : t# Bin_prot.Type_class.writer
 val bin_shape_t : t# Bin_prot.Shape.t
 ```
 
-If `~localize` is also added, the following additional functions are generated:
+If `~localize` is also added, the following additional values are generated:
 
 ```ocaml
-val bin_size_t__local : t# Bin_prot.Size.sizer__local
-val bin_write_t__local : t# Bin_prot.Write.writer__local
+val bin_size_t_u__local : t# Bin_prot.Size.sizer__local
+val bin_write_t_u__local : t# Bin_prot.Write.writer__local
+val bin_writer_t_u__local : t# Bin_prot.Type_class.writer__local
 ```
 
 Implicit unboxed records are only available when using [OxCaml](https://oxcaml.org/).
